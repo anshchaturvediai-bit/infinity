@@ -252,16 +252,19 @@ export function LandingPage() {
       {/* Strict 3-Zone Top Navigation Contract */}
       <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-[#F6F6F7]/90 backdrop-blur-md dark:border-neutral-800/80 dark:bg-[#0D0E12]/90">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-6 py-3.5">
-          <button
-            type="button"
-            onClick={() => navigate('landing')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('landing');
+            }}
             className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0"
           >
             <InfinityLogo size={26} />
             <span className="font-display text-lg font-semibold tracking-tight text-neutral-900 dark:text-white whitespace-nowrap shrink-0">
               INFINITY
             </span>
-          </button>
+          </a>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-neutral-600 dark:text-neutral-400">
             <a href="#features" className="hover:text-neutral-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
@@ -313,13 +316,16 @@ export function LandingPage() {
               <span>Start Creating Free</span>
               <ArrowRight className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('templates')}
+            <a
+              href="/templates"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('templates');
+              }}
               className="inline-flex items-center gap-2 rounded-xl border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-100 dark:border-neutral-800 dark:bg-[#16181F] dark:text-neutral-200 dark:hover:bg-neutral-800 whitespace-nowrap shrink-0"
             >
               <span>Explore Templates</span>
-            </button>
+            </a>
           </div>
         </div>
 
@@ -630,21 +636,27 @@ export function LandingPage() {
               12 curated templates for brainstorming, wireframes, study planning, vision boards, and research.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('templates')}
+          <a
+            href="/templates"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('templates');
+            }}
             className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400 whitespace-nowrap"
           >
             Browse all 12 templates
-          </button>
+          </a>
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {BUILT_IN_TEMPLATES.slice(0, 4).map((tpl) => (
-            <button
+            <a
               key={tpl.id}
-              type="button"
-              onClick={() => navigate('templates')}
+              href="/templates"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('templates');
+              }}
               className="group rounded-2xl border border-neutral-200 bg-white p-5 text-left transition-colors hover:border-indigo-500/60 dark:border-neutral-800 dark:bg-[#15171E]"
             >
               <div className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -656,7 +668,7 @@ export function LandingPage() {
               <p className="mt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                 {tpl.description}
               </p>
-            </button>
+            </a>
           ))}
         </div>
       </section>
@@ -699,20 +711,23 @@ export function LandingPage() {
             const isOpen = openFaq === idx;
             return (
               <div key={item.q} className="py-5">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="flex w-full items-center justify-between gap-4 text-left"
-                >
-                  <span className="font-display text-base font-medium text-neutral-900 dark:text-white">
-                    {item.q}
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-neutral-500 transition-transform ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
+                <h3 className="m-0">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 text-left"
+                  >
+                    <span className="font-display text-base font-medium text-neutral-900 dark:text-white">
+                      {item.q}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-neutral-500 transition-transform ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </h3>
                 {isOpen && (
                   <p className="mt-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
                     {item.a}
@@ -739,24 +754,31 @@ export function LandingPage() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-xs text-neutral-500 dark:text-neutral-400">
-            <button type="button" onClick={() => navigate('about')} className="hover:text-neutral-900 dark:hover:text-white">
+            <a href="/about" onClick={(e) => { e.preventDefault(); navigate('about'); }} className="hover:text-neutral-900 dark:hover:text-white">
               About
-            </button>
-            <button type="button" onClick={() => navigate('templates')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/templates" onClick={(e) => { e.preventDefault(); navigate('templates'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Templates
-            </button>
-            <button type="button" onClick={() => navigate('privacy')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate('privacy'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Privacy Policy
-            </button>
-            <button type="button" onClick={() => navigate('terms')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('terms'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Terms of Service
-            </button>
-            <button type="button" onClick={() => navigate('contact')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/contact" onClick={(e) => { e.preventDefault(); navigate('contact'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Contact
-            </button>
-            <button type="button" onClick={primaryAction} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a
+              href="/auth"
+              onClick={(e) => {
+                e.preventDefault();
+                primaryAction();
+              }}
+              className="hover:text-neutral-900 dark:hover:text-white"
+            >
               Sign In
-            </button>
+            </a>
             <ThemeToggleButton theme={resolvedTheme} onToggle={toggleTheme} />
           </div>
         </div>

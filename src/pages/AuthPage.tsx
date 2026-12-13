@@ -9,14 +9,17 @@ export function AuthPage() {
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[#F6F6F7] px-6 py-8 dark:bg-[#0D0E12]">
       <div className="mx-auto flex w-full max-w-[1100px] items-center justify-between">
-        <button
-          type="button"
-          onClick={() => navigate('landing')}
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate('landing');
+          }}
           className="inline-flex items-center gap-2 text-sm font-medium text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to Home</span>
-        </button>
+        </a>
         <ThemeToggleButton theme={resolvedTheme} onToggle={toggleTheme} />
       </div>
 
@@ -64,15 +67,15 @@ export function AuthPage() {
 
       <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-neutral-500 dark:text-neutral-500">
         <span>INFINITY Studio Workspace</span>
-        <button type="button" onClick={() => navigate('privacy')} className="hover:text-neutral-900 dark:hover:text-white">
+        <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate('privacy'); }} className="hover:text-neutral-900 dark:hover:text-white">
           Privacy
-        </button>
-        <button type="button" onClick={() => navigate('terms')} className="hover:text-neutral-900 dark:hover:text-white">
+        </a>
+        <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('terms'); }} className="hover:text-neutral-900 dark:hover:text-white">
           Terms
-        </button>
-        <button type="button" onClick={() => navigate('contact')} className="hover:text-neutral-900 dark:hover:text-white">
+        </a>
+        <a href="/contact" onClick={(e) => { e.preventDefault(); navigate('contact'); }} className="hover:text-neutral-900 dark:hover:text-white">
           Contact
-        </button>
+        </a>
       </div>
     </div>
   );

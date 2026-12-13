@@ -19,36 +19,37 @@ export const ROUTE_SEO: Record<AppRoute, RouteSeoConfig> = {
   },
   templates: {
     path: '/templates',
-    title: 'Templates Gallery — INFINITY',
+    title: 'Free Canvas & Moodboard Templates – INFINITY',
     description:
-      'Explore ready-to-use sketchboard and visual moodboard templates for brainstorming, wireframes, study planning, vision boards, and creative research.',
+      'Explore 12 ready-to-use sketchboard and visual moodboard templates for brainstorming, wireframes, study planning, vision boards, and creative research.',
     indexable: true,
   },
   about: {
     path: '/about',
-    title: 'About — INFINITY',
+    title: 'About INFINITY – Infinite Canvas & Moodboard',
     description:
-      'Learn about INFINITY, an infinite sketchboard and visual moodboard workspace designed for calm, focused visual thinking.',
+      'Learn how INFINITY unifies an unrestricted infinite sketchboard with structured visual moodboards for calm, focused visual thinking and collaboration.',
     indexable: true,
   },
   privacy: {
     path: '/privacy',
-    title: 'Privacy Policy — INFINITY',
+    title: 'Privacy Policy – INFINITY Studio Workspace',
     description:
-      'Understand how INFINITY handles your account details, boards, uploaded images, and collaboration data.',
+      'Read the INFINITY Privacy Policy to learn how we protect your private boards, uploaded references, account credentials, and real-time collaboration data.',
     indexable: true,
   },
   terms: {
     path: '/terms',
-    title: 'Terms of Service — INFINITY',
+    title: 'Terms of Service – INFINITY Studio Workspace',
     description:
-      'Review the terms governing use of the INFINITY infinite canvas and visual moodboard application.',
+      'Review the Terms of Service governing your use of the INFINITY infinite sketchboard, visual moodboard collections, exports, and shared studio boards.',
     indexable: true,
   },
   contact: {
     path: '/contact',
-    title: 'Contact — INFINITY',
-    description: 'Reach out with questions, feedback, or support requests for INFINITY.',
+    title: 'Contact INFINITY – Support, Bugs & Feedback',
+    description:
+      'Contact the INFINITY team for product support, bug reports, privacy requests, or feedback on the infinite sketchboard and visual moodboard workspace.',
     indexable: true,
   },
   auth: {

@@ -26,6 +26,8 @@ export class CollabClient {
   private closedManually = false;
   private pendingQueue: string[] = [];
   private lastCursorEmit = 0;
+  private reconnectAttempts = 0;
+  private static sameOriginWsAvailable: boolean | null = null;
 
   constructor(name: string) {
     this.peerId = crypto.randomUUID ? crypto.randomUUID() : `peer_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -58,14 +60,50 @@ export class CollabClient {
     this.disconnect();
     this.boardId = boardId;
     this.closedManually = false;
-    this.openSocket();
+    this.reconnectAttempts = 0;
+    void this.openSocket();
+  }
+
+  private async resolveWebSocketUrl(): Promise<string | null> {
+    const customWs = (import.meta.env.VITE_COLLAB_WS_URL || '').trim();
+    if (customWs) {
+      return customWs.replace(/\/+$/, '');
+    }
+
+    if (CollabClient.sameOriginWsAvailable === false) {
+      return null;
+    }
+
+    if (CollabClient.sameOriginWsAvailable === null) {
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (!res.ok || !contentType.includes('application/json')) {
+          CollabClient.sameOriginWsAvailable = false;
+          return null;
+        }
+        const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+        if (!data?.ok) {
+          CollabClient.sameOriginWsAvailable = false;
+          return null;
+        }
+        CollabClient.sameOriginWsAvailable = true;
+      } catch {
+        CollabClient.sameOriginWsAvailable = false;
+        return null;
+      }
+    }
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host}/ws/boards`;
   }
 
   private async openSocket(): Promise<void> {
     if (!this.boardId || typeof window === 'undefined') return;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/boards`;
     try {
+      const wsUrl = await this.resolveWebSocketUrl();
+      if (!wsUrl || this.closedManually || !this.boardId) return;
+
       const { auth } = await import('../../lib/firebase');
       const token = (await auth.currentUser?.getIdToken().catch(() => '')) || '';
       if (!token || this.closedManually || !this.boardId) return;
@@ -74,6 +112,7 @@ export class CollabClient {
       this.ws = socket;
 
       socket.onopen = () => {
+        this.reconnectAttempts = 0;
         this.statusListeners.forEach((fn) => fn(true));
         socket.send(
           JSON.stringify({
@@ -102,10 +141,12 @@ export class CollabClient {
 
       socket.onclose = (ev) => {
         this.statusListeners.forEach((fn) => fn(false));
-        if (!this.closedManually && this.boardId && ev.code !== 4001) {
+        if (!this.closedManually && this.boardId && ev.code !== 4001 && this.reconnectAttempts < 4) {
+          this.reconnectAttempts += 1;
+          const delay = Math.min(12000, 2500 * this.reconnectAttempts);
           this.reconnectTimer = window.setTimeout(() => {
             void this.openSocket();
-          }, 2500);
+          }, delay);
         }
       };
 

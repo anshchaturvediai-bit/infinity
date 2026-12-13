@@ -11,8 +11,11 @@
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0D0E12" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
 
     <meta property="og:site_name" content="INFINITY" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:title" content="INFINITY – Infinite Canvas &amp; Visual Moodboard" />
     <meta
       property="og:description"
@@ -20,6 +23,9 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1376" />
+    <meta property="og:image:height" content="768" />
     <meta property="og:image:alt" content="INFINITY Infinite Canvas and Visual Moodboard studio workspace" />
 
     <meta name="twitter:card" content="summary_large_image" />
@@ -29,6 +35,7 @@
       content="Create, sketch, brainstorm and organize visual ideas on one unlimited creative canvas. Collect inspiration and bring your ideas to life with INFINITY."
     />
     <meta name="twitter:image" content="/og-image.jpg" />
+    <meta name="twitter:image:alt" content="INFINITY Infinite Canvas and Visual Moodboard studio workspace" />
 
     <script type="application/ld+json">
       {
@@ -37,6 +44,7 @@
           {
             "@type": "WebSite",
             "name": "INFINITY",
+            "alternateName": "INFINITY Studio Workspace",
             "description": "Create, sketch, brainstorm and organize visual ideas on one unlimited creative canvas. Collect inspiration and bring your ideas to life with INFINITY."
           },
           {
@@ -44,7 +52,56 @@
             "name": "INFINITY",
             "applicationCategory": "DesignApplication",
             "operatingSystem": "Web",
-            "description": "An infinite sketchboard and visual moodboard workspace for sketching, organizing inspiration, and real-time collaboration."
+            "description": "An infinite sketchboard and visual moodboard workspace for sketching, organizing inspiration, and real-time collaboration.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Infinite sketchboard with 10% to 400% smooth zoom and panning",
+              "Freeform, Masonry, and Grid visual moodboard layouts",
+              "Cross-board reference linking between sketchboards and moodboards",
+              "Real-time WebSocket cursor presence and spatial comments",
+              "PNG, SVG, PDF, JSON, and original image ZIP exports"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does INFINITY connect Sketchboards and Visual Moodboards?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every Sketchboard and Moodboard can be linked directly. You can send any curated moodboard reference onto an infinite sketch canvas with one click, or capture a sketch snapshot straight into a moodboard collection while keeping source metadata intact."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is my work saved automatically?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Changes to drawings, notes, moodboard layouts, and properties autosave seamlessly to your cloud workspace with clear Saving and Saved status indicators, plus manual version snapshots whenever you want a milestone."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I collaborate with teammates in real time?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Share any board with view-only or editing permissions, invite collaborators, leave pinned spatial comments, and see live cursor presence powered by WebSockets."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What export formats are supported?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sketchboards export to PNG, SVG, PDF, and structured JSON across the entire board, current viewport, or selected objects. Moodboards export to presentation PNG sheets, PDF documents, and original image ZIP archives."
+                }
+              }
+            ]
           }
         ]
       }
@@ -58,7 +115,34 @@
     />
   </head>
   <body class="bg-[#F6F6F7] text-[#111216] dark:bg-[#0D0E12] dark:text-[#F4F5F7] antialiased selection:bg-indigo-500/20 selection:text-indigo-400">
-    <div id="root"></div>
+    <div id="root">
+      <header style="max-width:1200px;margin:0 auto;padding:16px 24px;display:flex;justify-content:space-between;align-items:center">
+        <a href="/"><strong>INFINITY</strong></a>
+        <nav aria-label="Primary">
+          <a href="/templates">Templates</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+        </nav>
+      </header>
+      <main style="max-width:960px;margin:0 auto;padding:48px 24px">
+        <h1>Your Ideas Deserve Infinite Space.</h1>
+        <p>Draw, organize, collect inspiration and bring your imagination to life on one unlimited creative canvas.</p>
+        <p><a href="/templates">Explore Templates</a> · <a href="/auth">Start Creating Free</a></p>
+        <h2>Infinite Sketchboard and Visual Moodboard</h2>
+        <p>Zoom smoothly from 10% overview to 400% detail with freehand drawing, frames, sticky notes, shapes, and connectors, paired with Freeform, Masonry, and Grid visual moodboards.</p>
+        <h2>Export and Real-Time Collaboration</h2>
+        <p>Save automatically to your private cloud workspace, collaborate with pinned comments and live presence, and export boards as PNG, SVG, PDF, JSON, or ZIP archives.</p>
+      </main>
+      <footer style="max-width:1200px;margin:0 auto;padding:24px;font-size:12px">
+        <a href="/about">About</a> · <a href="/templates">Templates</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/contact">Contact</a>
+      </footer>
+    </div>
+    <form name="contact" netlify netlify-honeypot="bot-field" hidden>
+      <input type="text" name="name" />
+      <input type="email" name="email" />
+      <input type="text" name="topic" />
+      <textarea name="message"></textarea>
+    </form>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

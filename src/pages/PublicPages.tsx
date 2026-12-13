@@ -22,52 +22,67 @@ function PublicPageLayout({
     <div className="min-h-screen flex flex-col bg-[#F6F6F7] text-[#111216] dark:bg-[#0D0E12] dark:text-[#F4F5F7]">
       <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-[#F6F6F7]/90 backdrop-blur-md dark:border-neutral-800/80 dark:bg-[#0D0E12]/90">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-6 py-3.5">
-          <button
-            type="button"
-            onClick={() => navigate('landing')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('landing');
+            }}
             className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0"
           >
             <InfinityLogo size={26} />
             <span className="font-display text-lg font-semibold tracking-tight text-neutral-900 dark:text-white whitespace-nowrap shrink-0">
               INFINITY
             </span>
-          </button>
+          </a>
 
           <nav aria-label="Primary" className="hidden md:flex items-center gap-7 text-sm font-medium text-neutral-600 dark:text-neutral-400">
-            <button
-              type="button"
-              onClick={() => navigate('landing')}
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('landing');
+              }}
               className="hover:text-neutral-900 dark:hover:text-white transition-colors whitespace-nowrap"
             >
               Home
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('templates')}
+            </a>
+            <a
+              href="/templates"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('templates');
+              }}
               className={`hover:text-neutral-900 dark:hover:text-white transition-colors whitespace-nowrap ${
                 activeRoute === 'templates' ? 'text-indigo-600 dark:text-indigo-400' : ''
               }`}
             >
               Templates
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('about')}
+            </a>
+            <a
+              href="/about"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('about');
+              }}
               className={`hover:text-neutral-900 dark:hover:text-white transition-colors whitespace-nowrap ${
                 activeRoute === 'about' ? 'text-indigo-600 dark:text-indigo-400' : ''
               }`}
             >
               About
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('contact')}
+            </a>
+            <a
+              href="/contact"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('contact');
+              }}
               className={`hover:text-neutral-900 dark:hover:text-white transition-colors whitespace-nowrap ${
                 activeRoute === 'contact' ? 'text-indigo-600 dark:text-indigo-400' : ''
               }`}
             >
               Contact
-            </button>
+            </a>
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -99,21 +114,21 @@ function PublicPageLayout({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-xs text-neutral-500 dark:text-neutral-400">
-            <button type="button" onClick={() => navigate('about')} className="hover:text-neutral-900 dark:hover:text-white">
+            <a href="/about" onClick={(e) => { e.preventDefault(); navigate('about'); }} className="hover:text-neutral-900 dark:hover:text-white">
               About
-            </button>
-            <button type="button" onClick={() => navigate('templates')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/templates" onClick={(e) => { e.preventDefault(); navigate('templates'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Templates
-            </button>
-            <button type="button" onClick={() => navigate('privacy')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate('privacy'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Privacy Policy
-            </button>
-            <button type="button" onClick={() => navigate('terms')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('terms'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Terms of Service
-            </button>
-            <button type="button" onClick={() => navigate('contact')} className="hover:text-neutral-900 dark:hover:text-white">
+            </a>
+            <a href="/contact" onClick={(e) => { e.preventDefault(); navigate('contact'); }} className="hover:text-neutral-900 dark:hover:text-white">
               Contact
-            </button>
+            </a>
             <ThemeToggleButton theme={resolvedTheme} onToggle={toggleTheme} />
           </div>
         </div>
@@ -186,13 +201,16 @@ export function AboutPage() {
             >
               {user ? 'Go to Dashboard' : 'Start Creating Free'}
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('templates')}
+            <a
+              href="/templates"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('templates');
+              }}
               className="rounded-lg border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               Explore Templates
-            </button>
+            </a>
           </div>
         </section>
       </article>
@@ -338,21 +356,49 @@ export function ContactPage() {
     e.preventDefault();
     setStatus('sending');
     setErrorMsg('');
+    const payload = {
+      name: name.trim(),
+      email: email.trim(),
+      topic,
+      message: message.trim(),
+    };
     try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          topic,
-          message: message.trim(),
-        }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: 'Unable to submit message' }));
-        throw new Error(err.error || 'Unable to submit message');
+      let delivered = false;
+      try {
+        const res = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const isJson = (res.headers.get('content-type') || '').toLowerCase().includes('application/json');
+        if (res.ok && isJson) {
+          delivered = true;
+        } else if (isJson) {
+          const err = await res.json().catch(() => ({ error: 'Unable to submit message' }));
+          throw new Error(err.error || 'Unable to submit message');
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message !== 'Failed to fetch') {
+          throw err;
+        }
       }
+
+      if (!delivered) {
+        const formBody = new URLSearchParams({
+          'form-name': 'contact',
+          'bot-field': '',
+          ...payload,
+        });
+        const nfRes = await fetch('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formBody.toString(),
+        });
+        if (!nfRes.ok) {
+          throw new Error('Unable to submit message right now.');
+        }
+      }
+
       setStatus('sent');
       setName('');
       setEmail('');
@@ -380,6 +426,9 @@ export function ContactPage() {
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <form
+            name="contact"
+            method="POST"
+            data-netlify="true"
             onSubmit={handleSubmit}
             className="md:col-span-2 space-y-4 rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#15171E]"
           >
@@ -390,7 +439,7 @@ export function ContactPage() {
                   Message recorded
                 </h2>
                 <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                  Thank you for writing to INFINITY. Your message has been received by the workspace server.
+                  Thank you for writing to INFINITY. Your message has been received.
                 </p>
                 <button
                   type="button"
@@ -481,27 +530,36 @@ export function ContactPage() {
               Looking for answers about board sharing, exports, or account privacy?
             </p>
             <div className="space-y-2 pt-2">
-              <button
-                type="button"
-                onClick={() => navigate('privacy')}
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('privacy');
+                }}
                 className="block w-full rounded-lg border border-neutral-200 px-3 py-2 text-left font-medium hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800"
               >
                 Privacy Policy
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('terms')}
+              </a>
+              <a
+                href="/terms"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('terms');
+                }}
                 className="block w-full rounded-lg border border-neutral-200 px-3 py-2 text-left font-medium hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800"
               >
                 Terms of Service
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('about')}
+              </a>
+              <a
+                href="/about"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('about');
+                }}
                 className="block w-full rounded-lg border border-neutral-200 px-3 py-2 text-left font-medium hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800"
               >
                 About INFINITY
-              </button>
+              </a>
             </div>
           </aside>
         </div>

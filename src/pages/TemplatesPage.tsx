@@ -47,14 +47,28 @@ export function TemplatesPage() {
       title="Templates Gallery"
       breadcrumb="INFINITY / Templates"
       actions={
-        <button
-          type="button"
-          onClick={() => navigate(user ? 'dashboard' : 'landing')}
-          className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{user ? 'Dashboard' : 'Home'}</span>
-        </button>
+        user ? (
+          <button
+            type="button"
+            onClick={() => navigate('dashboard')}
+            className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Dashboard</span>
+          </button>
+        ) : (
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('landing');
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Home</span>
+          </a>
+        )
       }
     >
       <div className="mx-auto max-w-[1280px] space-y-6">

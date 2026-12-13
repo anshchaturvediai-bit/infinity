@@ -3,7 +3,7 @@ import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/aut
 import { initGscVerification, trackPageView } from '../lib/analytics';
 import { auth, googleAuthProvider } from '../lib/firebase';
 import { applyRouteSeo, PATH_TO_PUBLIC_ROUTE, ROUTE_SEO } from '../lib/seo';
-import { makeId, storageService } from '../services/storage/StorageAdapter';
+import { compressDataUrlForFirestore, makeId, storageService } from '../services/storage/StorageAdapter';
 import { GENERATED_IMAGES } from '../data/templates';
 import {
   AppRoute,
@@ -726,6 +726,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!user) return;
       const existing = await storageService.listMoodItems(targetBoardId);
       let finalUrl = dataUrl;
+      let uploadedToServer = false;
       try {
         const token = (await auth.currentUser?.getIdToken().catch(() => '')) || '';
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -735,12 +736,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           headers,
           body: JSON.stringify({ mimeType: 'image/png', dataBase64: dataUrl }),
         });
-        if (res.ok) {
+        const isJson = (res.headers.get('content-type') || '').toLowerCase().includes('application/json');
+        if (res.ok && isJson) {
           const json = await res.json();
-          finalUrl = json.url;
+          if (json?.url) {
+            finalUrl = json.url;
+            uploadedToServer = true;
+          }
         }
       } catch {
-        // fallback to dataUrl if needed
+        // fallback to compressed dataUrl if on static hosting
+      }
+      if (!uploadedToServer) {
+        finalUrl = await compressDataUrlForFirestore(dataUrl);
       }
       const newItem: MoodItem = {
         id: makeId('mood'),

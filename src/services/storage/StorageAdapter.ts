@@ -50,10 +50,113 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
   return out;
 }
 
+const MAX_FIRESTORE_IMAGE_CHARS = 420_000;
+const MAX_FIRESTORE_THUMB_CHARS = 185_000;
+
+function isJsonResponse(res: Response): boolean {
+  return (res.headers.get('content-type') || '').toLowerCase().includes('application/json');
+}
+
+export async function compressDataUrlForFirestore(
+  dataUrl: string,
+  maxChars = MAX_FIRESTORE_IMAGE_CHARS,
+): Promise<string> {
+  const clean = sanitizeImageUrl(dataUrl);
+  if (!clean) return '';
+  if (!clean.startsWith('data:') || clean.length <= maxChars) return clean;
+  if (typeof document === 'undefined') return '';
+
+  return await new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const dims = [1600, 1280, 960, 720, 520, 360];
+      const qualities = [0.84, 0.72, 0.6, 0.48, 0.36];
+      let best = '';
+
+      for (const maxDim of dims) {
+        let w = img.naturalWidth || img.width || 800;
+        let h = img.naturalHeight || img.height || 600;
+        if (w > maxDim || h > maxDim) {
+          const scale = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) break;
+        ctx.drawImage(img, 0, 0, w, h);
+
+        for (const q of qualities) {
+          const candidate = canvas.toDataURL('image/jpeg', q);
+          best = candidate;
+          if (candidate.length <= maxChars) {
+            resolve(candidate);
+            return;
+          }
+        }
+      }
+
+      resolve(best.length <= maxChars ? best : '');
+    };
+    img.onerror = () => resolve('');
+    img.src = clean;
+  });
+}
+
+async function boundBoardThumbnail(raw?: string): Promise<string> {
+  const clean = sanitizeImageUrl(raw || '');
+  if (!clean) return '';
+  if (!clean.startsWith('data:')) return clean.slice(0, 2000);
+  if (clean.length <= MAX_FIRESTORE_THUMB_CHARS) return clean;
+  return compressDataUrlForFirestore(clean, MAX_FIRESTORE_THUMB_CHARS);
+}
+
+async function boundItemImage(raw?: string): Promise<string> {
+  const clean = sanitizeImageUrl(raw || '');
+  if (!clean) return '';
+  if (!clean.startsWith('data:')) return clean.slice(0, 2000);
+  if (clean.length <= MAX_FIRESTORE_IMAGE_CHARS) return clean;
+  return compressDataUrlForFirestore(clean, MAX_FIRESTORE_IMAGE_CHARS);
+}
+
+async function rasterizeSafeSvgToDataUrl(svgDataUrl: string, svgText: string): Promise<string> {
+  const dangerous =
+    /<script\b|<foreignObject\b|<iframe\b|<object\b|<embed\b|\son[a-z]+\s*=|javascript:|vbscript:|data:text\/html/i;
+  if (!/<svg[\s>]/i.test(svgText) || dangerous.test(svgText)) {
+    throw new Error('SVG contains unsupported or active script markup');
+  }
+
+  const pngUrl = await new Promise<string>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = Math.min(1600, Math.max(64, img.naturalWidth || 800));
+      const h = Math.min(1600, Math.max(64, img.naturalHeight || 600));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Unable to process SVG image'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => reject(new Error('Failed to render SVG image'));
+    img.src = svgDataUrl;
+  });
+
+  if (pngUrl.length <= MAX_FIRESTORE_IMAGE_CHARS) return pngUrl;
+  return compressDataUrlForFirestore(pngUrl, MAX_FIRESTORE_IMAGE_CHARS);
+}
+
 /**
  * Image optimization & upload abstraction (desktop & web compatible).
  * Resizes oversized uploads to max 1920px while preserving aspect ratio,
- * then persists via Express /api/uploads so Firestore docs stay compact.
+ * persists via Express /api/uploads when available, and falls back to
+ * Firestore-safe compressed data URLs on static hosting (e.g. Netlify).
  */
 export async function optimizeAndUploadImage(file: File): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -70,17 +173,27 @@ export async function optimizeAndUploadImage(file: File): Promise<string> {
   }
 
   if (file.type === 'image/svg+xml') {
-    const res = await fetch('/api/uploads', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ mimeType: file.type, dataBase64: dataUrl }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      return json.url;
+    try {
+      const res = await fetch('/api/uploads', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ mimeType: file.type, dataBase64: dataUrl }),
+      });
+      if (isJsonResponse(res)) {
+        if (res.ok) {
+          const json = await res.json();
+          return json.url;
+        }
+        const err = await res.json().catch(() => ({ error: 'SVG upload rejected' }));
+        throw new Error(err.error || 'SVG upload rejected');
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message !== 'Failed to fetch') {
+        throw err;
+      }
     }
-    const err = await res.json().catch(() => ({ error: 'SVG upload rejected' }));
-    throw new Error(err.error || 'SVG upload rejected');
+    const svgText = await file.text();
+    return rasterizeSafeSvgToDataUrl(dataUrl, svgText);
   }
 
   const optimized = await new Promise<{ mimeType: string; dataBase64: string }>((resolve) => {
@@ -116,14 +229,15 @@ export async function optimizeAndUploadImage(file: File): Promise<string> {
       headers,
       body: JSON.stringify(optimized),
     });
-    if (res.ok) {
+    if (res.ok && isJsonResponse(res)) {
       const json = await res.json();
-      return json.url;
+      if (json?.url) return json.url;
     }
   } catch {
-    // Fallback to optimized raster data URL if offline
+    // Fallback to Firestore-bounded raster data URL if static hosting / offline
   }
-  return optimized.dataBase64;
+
+  return compressDataUrlForFirestore(optimized.dataBase64, MAX_FIRESTORE_IMAGE_CHARS);
 }
 
 export interface StorageAdapter {
@@ -379,7 +493,7 @@ export class FirestoreStorageAdapter implements StorageAdapter {
     const path = `boards/${board.id}`;
     try {
       const ref = doc(db, 'boards', board.id);
-      const safeThumb = board.thumbnailUrl ? sanitizeImageUrl(board.thumbnailUrl).slice(0, 190000) : '';
+      const safeThumb = board.thumbnailUrl ? await boundBoardThumbnail(board.thumbnailUrl) : '';
       const safeTitle = (board.title || '').trim().slice(0, 160) || 'Untitled Board';
       if (isNew) {
         await setDoc(ref, {
@@ -433,7 +547,7 @@ export class FirestoreStorageAdapter implements StorageAdapter {
         isStarred: patch.isStarred,
         isDeleted: patch.isDeleted,
         shareMode: patch.shareMode,
-        thumbnailUrl: patch.thumbnailUrl !== undefined ? patch.thumbnailUrl.slice(0, 190000) : undefined,
+        thumbnailUrl: patch.thumbnailUrl !== undefined ? await boundBoardThumbnail(patch.thumbnailUrl) : undefined,
         linkedBoardIds: patch.linkedBoardIds !== undefined ? patch.linkedBoardIds.slice(0, 20) : undefined,
         canvasTheme: patch.canvasTheme,
         canvasBg: patch.canvasBg,
@@ -497,6 +611,10 @@ export class FirestoreStorageAdapter implements StorageAdapter {
     const actorUid = auth.currentUser?.uid || el.ownerId;
     try {
       const ref = doc(db, 'boards', boardId, 'elements', el.id);
+      const normalizedPayload =
+        el.kind === 'image' && el.payload?.imageUrl
+          ? { ...el.payload, imageUrl: await boundItemImage(el.payload.imageUrl) }
+          : el.payload || {};
       const base = stripUndefined({
         kind: el.kind,
         name: (el.name || el.kind).slice(0, 120),
@@ -510,7 +628,7 @@ export class FirestoreStorageAdapter implements StorageAdapter {
         locked: el.locked,
         zIndex: el.zIndex,
         groupId: el.groupId || '',
-        payload: el.payload || {},
+        payload: normalizedPayload,
         updatedAt: serverTimestamp(),
       });
       if (isNew) {
@@ -563,6 +681,14 @@ export class FirestoreStorageAdapter implements StorageAdapter {
         }
       });
 
+      const sanitizedPayloads = await Promise.all(
+        elements.map(async (el) =>
+          el.kind === 'image' && el.payload?.imageUrl
+            ? { ...el.payload, imageUrl: await boundItemImage(el.payload.imageUrl) }
+            : el.payload || {},
+        ),
+      );
+
       elements.forEach((el, idx) => {
         const ref = doc(db, 'boards', boardId, 'elements', el.id);
         const updatePayload = stripUndefined({
@@ -578,7 +704,7 @@ export class FirestoreStorageAdapter implements StorageAdapter {
           locked: el.locked,
           zIndex: idx,
           groupId: el.groupId || '',
-          payload: el.payload || {},
+          payload: sanitizedPayloads[idx],
           updatedAt: serverTimestamp(),
         });
         if (existingIds.has(el.id)) {
@@ -648,8 +774,9 @@ export class FirestoreStorageAdapter implements StorageAdapter {
     const actorUid = auth.currentUser?.uid || item.ownerId;
     try {
       const ref = doc(db, 'boards', boardId, 'moodItems', item.id);
+      const safeImageUrl = await boundItemImage(item.imageUrl || '');
       const base = stripUndefined({
-        imageUrl: sanitizeImageUrl(item.imageUrl || '').slice(0, 490000),
+        imageUrl: safeImageUrl,
         title: (item.title || 'Untitled').slice(0, 160),
         caption: (item.caption || '').slice(0, 300),
         description: (item.description || '').slice(0, 2000),
