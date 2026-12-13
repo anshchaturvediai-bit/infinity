@@ -1,0 +1,432 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    // --- Relational Board Access Helpers ---
+    function isBoardOwner(boardId) {
+      let b = get(/databases/$(database)/documents/boards/$(boardId));
+      return isSignedIn() && b != null && b.data.ownerId == request.auth.uid;
+    }
+
+    function isBoardCollaborator(boardId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/boards/$(boardId)/collaborators/$(request.auth.uid));
+    }
+
+    function canReadBoard(boardId) {
+      let b = get(/databases/$(database)/documents/boards/$(boardId));
+      return isSignedIn() && b != null && (
+        b.data.ownerId == request.auth.uid ||
+        b.data.shareMode in ['view', 'edit'] ||
+        isBoardCollaborator(boardId)
+      );
+    }
+
+    function canEditBoard(boardId) {
+      let b = get(/databases/$(database)/documents/boards/$(boardId));
+      return isVerifiedUser() && b != null && (
+        b.data.ownerId == request.auth.uid ||
+        b.data.shareMode == 'edit' ||
+        (isBoardCollaborator(boardId) && get(/databases/$(database)/documents/boards/$(boardId)/collaborators/$(request.auth.uid)).data.role == 'edit')
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'theme',
+          'gridDefault', 'gridSizeDefault', 'canvasThemeDefault',
+          'notificationsEnabled', 'seededStarter', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 320
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.theme in ['light', 'dark', 'system']
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && (!('gridDefault' in data) || data.gridDefault is bool)
+        && (!('gridSizeDefault' in data) || (data.gridSizeDefault is number && data.gridSizeDefault >= 8 && data.gridSizeDefault <= 128))
+        && (!('canvasThemeDefault' in data) || data.canvasThemeDefault in ['light', 'dark'])
+        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
+        && (!('seededStarter' in data) || data.seededStarter is bool);
+    }
+
+    function isValidWorkspace(data, workspaceId) {
+      return data.keys().hasAll(['id', 'name', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'color', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.id == workspaceId
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('color' in data) || (data.color is string && data.color.size() <= 32));
+    }
+
+    function isValidBoard(data, boardId) {
+      return data.keys().hasAll(['id', 'title', 'type', 'ownerId', 'isStarred', 'isDeleted', 'shareMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'title', 'type', 'workspaceId', 'ownerId', 'ownerName',
+          'isStarred', 'isDeleted', 'shareMode', 'thumbnailUrl', 'linkedBoardIds',
+          'canvasTheme', 'canvasBg', 'gridEnabled', 'gridSize', 'elementCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == boardId
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.type in ['sketchboard', 'moodboard']
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.isStarred is bool
+        && data.isDeleted is bool
+        && data.shareMode in ['private', 'view', 'edit']
+        && (!('workspaceId' in data) || (data.workspaceId is string && data.workspaceId.size() <= 128))
+        && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 120))
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 200000))
+        && (!('linkedBoardIds' in data) || (data.linkedBoardIds is list && data.linkedBoardIds.size() <= 20 && (data.linkedBoardIds.size() == 0 || data.linkedBoardIds[0] is string)))
+        && (!('canvasTheme' in data) || data.canvasTheme in ['light', 'dark'])
+        && (!('canvasBg' in data) || (data.canvasBg is string && data.canvasBg.size() <= 32))
+        && (!('gridEnabled' in data) || data.gridEnabled is bool)
+        && (!('gridSize' in data) || (data.gridSize is number && data.gridSize >= 8 && data.gridSize <= 128))
+        && (!('elementCount' in data) || (data.elementCount is number && data.elementCount >= 0 && data.elementCount <= 50000));
+    }
+
+    function isValidElement(data, boardId, elementId) {
+      return data.keys().hasAll(['id', 'boardId', 'ownerId', 'kind', 'x', 'y', 'zIndex', 'visible', 'locked', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'boardId', 'ownerId', 'kind', 'name', 'x', 'y', 'width', 'height',
+          'rotation', 'opacity', 'visible', 'locked', 'zIndex', 'groupId', 'payload',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == elementId
+        && isValidId(data.id)
+        && data.boardId == boardId
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.kind in ['freehand', 'rect', 'circle', 'triangle', 'line', 'arrow', 'connector', 'text', 'sticky', 'image', 'frame']
+        && (!('name' in data) || (data.name is string && data.name.size() <= 120))
+        && data.x is number && data.y is number && data.zIndex is number
+        && data.visible is bool && data.locked is bool
+        && (!('width' in data) || data.width is number)
+        && (!('height' in data) || data.height is number)
+        && (!('rotation' in data) || data.rotation is number)
+        && (!('opacity' in data) || (data.opacity is number && data.opacity >= 0 && data.opacity <= 1))
+        && (!('groupId' in data) || (data.groupId is string && data.groupId.size() <= 128))
+        && (!('payload' in data) || data.payload is map);
+    }
+
+    function isValidMoodItem(data, boardId, itemId) {
+      return data.keys().hasAll(['id', 'boardId', 'ownerId', 'imageUrl', 'title', 'isFavorite', 'x', 'y', 'width', 'height', 'orderIndex', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'boardId', 'ownerId', 'imageUrl', 'title', 'caption', 'description',
+          'tags', 'collectionName', 'isFavorite', 'x', 'y', 'width', 'height',
+          'rotation', 'opacity', 'crop', 'orderIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.id == itemId
+        && isValidId(data.id)
+        && data.boardId == boardId
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500000
+        && data.title is string && data.title.size() <= 160
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 300))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 20 && (data.tags.size() == 0 || data.tags[0] is string)))
+        && (!('collectionName' in data) || (data.collectionName is string && data.collectionName.size() <= 120))
+        && data.isFavorite is bool
+        && data.x is number && data.y is number && data.width is number && data.height is number
+        && data.orderIndex is number
+        && (!('rotation' in data) || data.rotation is number)
+        && (!('opacity' in data) || (data.opacity is number && data.opacity >= 0 && data.opacity <= 1))
+        && (!('crop' in data) || data.crop is map);
+    }
+
+    function isValidCollection(data, boardId, collectionId) {
+      return data.keys().hasAll(['id', 'boardId', 'ownerId', 'name', 'createdAt'])
+        && data.keys().hasOnly(['id', 'boardId', 'ownerId', 'name', 'description', 'color', 'createdAt'])
+        && data.id == collectionId
+        && isValidId(data.id)
+        && data.boardId == boardId
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && (!('color' in data) || (data.color is string && data.color.size() <= 32));
+    }
+
+    function isValidComment(data, boardId, commentId) {
+      return data.keys().hasAll(['id', 'boardId', 'authorId', 'authorName', 'text', 'x', 'y', 'resolved', 'createdAt'])
+        && data.keys().hasOnly(['id', 'boardId', 'authorId', 'authorName', 'text', 'x', 'y', 'resolved', 'createdAt'])
+        && data.id == commentId
+        && isValidId(data.id)
+        && data.boardId == boardId
+        && data.authorId is string && data.authorId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.x is number && data.y is number
+        && data.resolved is bool;
+    }
+
+    function isValidVersion(data, boardId, versionId) {
+      return data.keys().hasAll(['id', 'boardId', 'ownerId', 'label', 'elementCount', 'snapshot', 'createdAt'])
+        && data.keys().hasOnly(['id', 'boardId', 'ownerId', 'label', 'elementCount', 'snapshot', 'createdAt'])
+        && data.id == versionId
+        && isValidId(data.id)
+        && data.boardId == boardId
+        && data.ownerId is string && data.ownerId.size() <= 128
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.elementCount is number && data.elementCount >= 0
+        && data.snapshot is map;
+    }
+
+    function isValidCollaborator(data, collaboratorUid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt'])
+        && data.uid == collaboratorUid
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 1 && data.email.size() <= 320
+        && data.role in ['view', 'edit']
+        && data.addedBy is string && data.addedBy.size() <= 128
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120));
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (PII strictly owner-only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'theme', 'gridDefault',
+          'gridSizeDefault', 'canvasThemeDefault', 'notificationsEnabled',
+          'seededStarter', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 2. Workspaces (Owner-only)
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && existing().ownerId == request.auth.uid
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'color', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Boards
+    match /boards/{boardId} {
+      allow get: if isSignedIn() && isValidId(boardId) && (
+        resource == null ||
+        existing().ownerId == request.auth.uid ||
+        existing().shareMode in ['view', 'edit'] ||
+        isBoardCollaborator(boardId)
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        existing().shareMode in ['view', 'edit']
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(boardId)
+        && isValidBoard(incoming(), boardId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(boardId)
+        && isValidBoard(incoming(), boardId)
+        && incoming().id == existing().id
+        && incoming().type == existing().type
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'workspaceId', 'isStarred', 'isDeleted', 'shareMode',
+            'thumbnailUrl', 'linkedBoardIds', 'canvasTheme', 'canvasBg',
+            'gridEnabled', 'gridSize', 'elementCount', 'updatedAt'
+          ])) ||
+          (canEditBoard(boardId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'thumbnailUrl', 'canvasTheme', 'canvasBg', 'gridEnabled',
+            'gridSize', 'elementCount', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(boardId) && existing().ownerId == request.auth.uid;
+
+      // 3a. Canvas Elements Subcollection
+      match /elements/{elementId} {
+        allow get: if isValidId(boardId) && isValidId(elementId) && canReadBoard(boardId);
+        allow list: if isValidId(boardId) && canReadBoard(boardId);
+        allow create: if isValidId(boardId)
+          && isValidId(elementId)
+          && isValidElement(incoming(), boardId, elementId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && canEditBoard(boardId);
+        allow update: if isValidId(boardId)
+          && isValidId(elementId)
+          && isValidElement(incoming(), boardId, elementId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && canEditBoard(boardId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'kind', 'name', 'x', 'y', 'width', 'height', 'rotation',
+            'opacity', 'visible', 'locked', 'zIndex', 'groupId', 'payload', 'updatedAt'
+          ]);
+        allow delete: if isValidId(boardId) && isValidId(elementId) && canEditBoard(boardId);
+      }
+
+      // 3b. Moodboard Items Subcollection
+      match /moodItems/{itemId} {
+        allow get: if isValidId(boardId) && isValidId(itemId) && canReadBoard(boardId);
+        allow list: if isValidId(boardId) && canReadBoard(boardId);
+        allow create: if isValidId(boardId)
+          && isValidId(itemId)
+          && isValidMoodItem(incoming(), boardId, itemId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && canEditBoard(boardId);
+        allow update: if isValidId(boardId)
+          && isValidId(itemId)
+          && isValidMoodItem(incoming(), boardId, itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && canEditBoard(boardId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'imageUrl', 'title', 'caption', 'description', 'tags',
+            'collectionName', 'isFavorite', 'x', 'y', 'width', 'height',
+            'rotation', 'opacity', 'crop', 'orderIndex', 'updatedAt'
+          ]);
+        allow delete: if isValidId(boardId) && isValidId(itemId) && canEditBoard(boardId);
+      }
+
+      // 3c. Moodboard Collections Subcollection
+      match /collections/{collectionId} {
+        allow get: if isValidId(boardId) && isValidId(collectionId) && canReadBoard(boardId);
+        allow list: if isValidId(boardId) && canReadBoard(boardId);
+        allow create: if isValidId(boardId)
+          && isValidId(collectionId)
+          && isValidCollection(incoming(), boardId, collectionId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && canEditBoard(boardId);
+        allow update: if isValidId(boardId)
+          && isValidId(collectionId)
+          && isValidCollection(incoming(), boardId, collectionId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && canEditBoard(boardId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'color']);
+        allow delete: if isValidId(boardId) && isValidId(collectionId) && canEditBoard(boardId);
+      }
+
+      // 3d. Comments Subcollection
+      match /comments/{commentId} {
+        allow get: if isValidId(boardId) && isValidId(commentId) && canReadBoard(boardId);
+        allow list: if isValidId(boardId) && canReadBoard(boardId);
+        allow create: if isValidId(boardId)
+          && isValidId(commentId)
+          && isVerifiedUser()
+          && isValidComment(incoming(), boardId, commentId)
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && canReadBoard(boardId);
+        allow update: if isValidId(boardId)
+          && isValidId(commentId)
+          && isVerifiedUser()
+          && isValidComment(incoming(), boardId, commentId)
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && (existing().authorId == request.auth.uid || canEditBoard(boardId))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'x', 'y', 'resolved']);
+        allow delete: if isValidId(boardId) && isValidId(commentId) && isVerifiedUser() && (existing().authorId == request.auth.uid || isBoardOwner(boardId));
+      }
+
+      // 3e. Version History Subcollection
+      match /versions/{versionId} {
+        allow get: if isValidId(boardId) && isValidId(versionId) && canReadBoard(boardId);
+        allow list: if isValidId(boardId) && canReadBoard(boardId);
+        allow create: if isValidId(boardId)
+          && isValidId(versionId)
+          && isValidVersion(incoming(), boardId, versionId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && canEditBoard(boardId);
+        allow update: if false;
+        allow delete: if isValidId(boardId) && isValidId(versionId) && isVerifiedUser() && isBoardOwner(boardId);
+      }
+
+      // 3f. Collaborators Subcollection
+      match /collaborators/{collaboratorUid} {
+        allow get: if isValidId(boardId) && isValidId(collaboratorUid) && canReadBoard(boardId);
+        allow list: if isValidId(boardId) && canReadBoard(boardId);
+        allow create: if isValidId(boardId)
+          && isValidId(collaboratorUid)
+          && isVerifiedUser()
+          && isValidCollaborator(incoming(), collaboratorUid)
+          && incoming().addedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && isBoardOwner(boardId);
+        allow update: if isValidId(boardId)
+          && isValidId(collaboratorUid)
+          && isVerifiedUser()
+          && isValidCollaborator(incoming(), collaboratorUid)
+          && incoming().uid == existing().uid
+          && incoming().addedBy == existing().addedBy
+          && incoming().createdAt == existing().createdAt
+          && isBoardOwner(boardId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName']);
+        allow delete: if isValidId(boardId) && isValidId(collaboratorUid) && isVerifiedUser() && isBoardOwner(boardId);
+      }
+    }
+  }
+}

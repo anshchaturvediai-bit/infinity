@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /templates
+Allow: /about
+Allow: /privacy
+Allow: /terms
+Allow: /contact
+Disallow: /api/
+Disallow: /ws/

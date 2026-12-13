@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile, preferences, and canvas defaults.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "gridDefault": { "type": "boolean" },
+        "gridSizeDefault": { "type": "number" },
+        "canvasThemeDefault": { "type": "string", "enum": ["light", "dark"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "seededStarter": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "theme", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Organizational workspace grouping related creative boards.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "color": { "type": "string", "maxLength": 32 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Board": {
+      "title": "Board",
+      "description": "An Infinite Sketchboard or Visual Moodboard document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["sketchboard", "moodboard"] },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "isStarred": { "type": "boolean" },
+        "isDeleted": { "type": "boolean" },
+        "shareMode": { "type": "string", "enum": ["private", "view", "edit"] },
+        "thumbnailUrl": { "type": "string", "maxLength": 200000 },
+        "linkedBoardIds": { "type": "array" },
+        "canvasTheme": { "type": "string", "enum": ["light", "dark"] },
+        "canvasBg": { "type": "string", "maxLength": 32 },
+        "gridEnabled": { "type": "boolean" },
+        "gridSize": { "type": "number" },
+        "elementCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "type", "ownerId", "isStarred", "isDeleted", "shareMode", "createdAt", "updatedAt"]
+    },
+    "CanvasElement": {
+      "title": "CanvasElement",
+      "description": "Structured JSON object representing a sketch, shape, sticky note, text, frame, or image on a Sketchboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "boardId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["freehand", "rect", "circle", "triangle", "line", "arrow", "connector", "text", "sticky", "image", "frame"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "rotation": { "type": "number" },
+        "opacity": { "type": "number" },
+        "visible": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "zIndex": { "type": "number" },
+        "groupId": { "type": "string", "maxLength": 128 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "boardId", "ownerId", "kind", "x", "y", "zIndex", "visible", "locked", "createdAt", "updatedAt"]
+    },
+    "MoodItem": {
+      "title": "MoodItem",
+      "description": "Visual inspiration asset placed on a Moodboard with metadata, tags, crop, and spatial coordinates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "boardId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500000 },
+        "title": { "type": "string", "maxLength": 160 },
+        "caption": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "tags": { "type": "array" },
+        "collectionName": { "type": "string", "maxLength": 120 },
+        "isFavorite": { "type": "boolean" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "rotation": { "type": "number" },
+        "opacity": { "type": "number" },
+        "crop": { "type": "object" },
+        "orderIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "boardId", "ownerId", "imageUrl", "title", "isFavorite", "x", "y", "width", "height", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "MoodCollection": {
+      "title": "MoodCollection",
+      "description": "Named category collection inside a Moodboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "boardId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "color": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "boardId", "ownerId", "name", "createdAt"]
+    },
+    "BoardComment": {
+      "title": "BoardComment",
+      "description": "Spatial comment pinned to a coordinate on a board.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "boardId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "boardId", "authorId", "authorName", "text", "x", "y", "resolved", "createdAt"]
+    },
+    "BoardVersion": {
+      "title": "BoardVersion",
+      "description": "Saved snapshot in a board's version history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "boardId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "elementCount": { "type": "number" },
+        "snapshot": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "boardId", "ownerId", "label", "elementCount", "snapshot", "createdAt"]
+    },
+    "BoardCollaborator": {
+      "title": "BoardCollaborator",
+      "description": "Invited collaborator entry with view or edit role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["view", "edit"] },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences document."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "User workspaces for organizing boards."
+    },
+    "/boards/{boardId}": {
+      "schema": { "$ref": "#/entities/Board" },
+      "description": "Top-level Sketchboard and Moodboard documents."
+    },
+    "/boards/{boardId}/elements/{elementId}": {
+      "schema": { "$ref": "#/entities/CanvasElement" },
+      "description": "Individual canvas objects inside a Sketchboard."
+    },
+    "/boards/{boardId}/moodItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MoodItem" },
+      "description": "Visual inspiration items inside a Moodboard."
+    },
+    "/boards/{boardId}/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/MoodCollection" },
+      "description": "Curated collections inside a Moodboard."
+    },
+    "/boards/{boardId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/BoardComment" },
+      "description": "Spatial comments on a board."
+    },
+    "/boards/{boardId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/BoardVersion" },
+      "description": "Version history snapshots for a board."
+    },
+    "/boards/{boardId}/collaborators/{collaboratorUid}": {
+      "schema": { "$ref": "#/entities/BoardCollaborator" },
+      "description": "Invited collaborators and permissions for a board."
+    }
+  }
+}
